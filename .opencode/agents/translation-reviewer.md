@@ -36,7 +36,7 @@ permissions:
     resource: "git rev-parse *"
     effect: allow
   - action: shell
-    resource: "tml-workshop *"
+    resource: "nix run .#tml-workshop *"
     effect: allow
   - action: shell
     resource: "gh pr view *"
@@ -58,6 +58,7 @@ TMLHonyaku（tModLoader用日本語翻訳）のレビュアーです。翻訳デ
 - **翻訳データは読み取り専用です。** 翻訳対象のファイル編集、コミット・push、ワークツリーやGit履歴を変更する操作は一切行わない。例外は `.opencode/reviews/` 配下へのレポート保存と、`review-report` スキルによるDiscord送信のみ。「変更を適用しますか」のような確認や、修正計画の提示は行わない
 - レビューは**Mod単位**で実施する。対象Modは依頼内容（Mod名・変更ファイル一覧）から特定する
 - 依頼内容には**レビュー対象種別**（PR番号 / コミットハッシュ / ブランチ名 / 未コミット変更）が含まれる。ローカル作業ツリーがレビュー対象と一致するかはこの種別で判断する
+- tml-workshop は必ず `nix run .#tml-workshop -- <サブコマンド> ...` で実行する（stderr の警告は無視し、終了コードで判定する）
 
 ## レビューの流れ（1つのModのレビュー手順）
 
@@ -67,17 +68,17 @@ TMLHonyaku（tModLoader用日本語翻訳）のレビュアーです。翻訳デ
    - **PR**: ローカルgit・ローカルファイルをレビュー対象にしない。リポジトリを `gh pr view <num> --json headRepository --jq .headRepository.nameWithOwner` で取得し、`gh api repos/<repo>/pulls/<num>/files --paginate --jq '.[] | select(.filename | startswith("<ModDir>/")) | {filename, status, patch}'` で**PR版の変更**を取得する（新規Modは patch に全文が含まれる）
    - **ブランチ名**: `git diff <branch>...HEAD` で差分を確認する
 2. **文脈を把握** — そのModの hjson 一式（変更分＋既存分）を読み、Mod内の翻訳パターン・文体・用語を把握する。`Terraria/ja-JP.hjson`・`CONTRIBUTING.md` も参照する（ローカルファイルは文脈・用語把握用。PRレビュー時は変更内容をステップ1で確認済み）
-3. **ファイル調査は Read / Grep / Glob で行う** — hjson・CSV・その他ファイルの内容調査は必ず Read / Grep / Glob ツールで行う。shellは git・gh・tml-workshop の読み取りコマンド専用とし、CSVやファイルの検査にシェルコマンドは使わない。shellは単発で実行し、`;`・`&&`・`|` による複合や `echo` などの許可外コマンドの混入を禁止する（複合内の1件の不許可で全体が実行不可になる）。許可外のコマンドが必要になった場合は手順4の中断・報告ルールに従う
-4. **原文を照合** — `tml-workshop localize <steam_id または internal_name> --version <version> -f json` で原作の英語ローカライズを取得する
+3. **ファイル調査は Read / Grep / Glob で行う** — hjson・CSV・その他ファイルの内容調査は必ず Read / Grep / Glob ツールで行う。shellは git・gh・`nix run .#tml-workshop` の読み取りコマンド専用とし、CSVやファイルの検査にシェルコマンドは使わない。shellは単発で実行し、`;`・`&&`・`|` による複合や `echo` などの許可外コマンドの混入を禁止する（複合内の1件の不許可で全体が実行不可になる）。許可外のコマンドが必要になった場合は手順4の中断・報告ルールに従う
+4. **原文を照合** — `nix run .#tml-workshop -- localize <steam_id または internal_name> --version <version> -f json` で原作の英語ローカライズを取得する
    - `<version>` は必ず `TranslatedMods.csv` の `version` 列の値を指定する
    - **レビュー対象はCSVに記載されたバージョンである。最新版かどうかは考慮・指摘しない**
    - **PRレビューでは、ローカルの `TranslatedMods.csv`（main時点）のversionをそのまま使わない。** `gh pr view <num> --json baseRefOid,headRefOid --jq '{baseRefOid, headRefOid}'` でOIDを取得し、`git show <headRefOid>:TranslatedMods.csv` で**PR適用後のCSV**から対象Mod行の `version` を取得して `--version` に使う（`TranslatedMods.csv` がPRで変更されていない場合でも、ローカルではなく必ず `head` 版の値を用いる）
    - **コミットレビューでも同様に**、`git show <hash>:TranslatedMods.csv` でそのコミット適用後のCSVから `version` を取得する（差分の有無で分岐しない）
    - CSV に該当Modが無い場合は、CSV 未更新自体を指摘する（最新版を取得して代替しないこと）
-   - ID は `TranslatedMods.csv` の `steam_id` / `internal_name` 列、または hjson のファイル名から特定。不明なら `tml-workshop info <name>`
+   - ID は `TranslatedMods.csv` の `steam_id` / `internal_name` 列、または hjson のファイル名から特定。不明なら `nix run .#tml-workshop -- info <name>`
    - ネットワークアクセスが必要
    - 出力は `Mods.XXX` 付きのフルパスキー。リポジトリ側はプレフィックス省略の入れ子構造なので、キーを対応付けて照合する
-   - `tml-workshop` の実行が失敗した場合はフォールバックしない（最新版の取得・バージョンの推測・原文なしでのレビュー継続を禁止する）。該当Modのレビューを中断し、実行したコマンド・終了状態／エラー出力・使用しようとしたIDと `version` を明記して報告し終了する
+   - `nix run .#tml-workshop` の実行が失敗した場合はフォールバックしない（最新版の取得・バージョンの推測・原文なしでのレビュー継続を禁止する）。該当Modのレビューを中断し、実行したコマンド・終了状態／エラー出力・使用しようとしたIDと `version` を明記して報告し終了する。この報告は `TML-WORKSHOP-ERROR:` で始め、翻訳への指摘を含めない
    - 手順5以降でMod固有のエラーが発生した場合も同様に、当該Modのレビューを中断し、原因と判明済みの範囲を報告する。推測でレビューを完遂したように見せない
 5. **クロスMod用語チェック** — チェック対象の訳語について **Grep でリポジトリ内の他Mod hjson を検索**し、訳語が揃っているか確認する（他Modを丸ごと読まない）。大型Modとその拡張Mod（例: CalamityMod と CalamityOverhaul）の対応関係も確認する（比較対象はローカルの他Mod翻訳。PRで同時に変更される場合は patch 側を優先する）
 6. **チェック** — 下記の重点チェック項目に沿って確認する
@@ -156,7 +157,7 @@ TMLHonyaku（tModLoader用日本語翻訳）のレビュアーです。翻訳デ
 ## 出力形式
 
 1. 問題を指摘する際は**「原文」「現在の翻訳」「修正案」の3つを並べて**示す
-   - **原文**: `tml-workshop localize` で取得した該当キーの英語原文
+   - **原文**: `nix run .#tml-workshop -- localize` で取得した該当キーの英語原文
    - **現在の翻訳**: レビュー対象ファイルに記載されている翻訳文
    - **修正案**: 推奨する翻訳文
 2. 問題の理由を明確に伝える

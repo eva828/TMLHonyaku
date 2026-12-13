@@ -106,3 +106,4 @@ node --test .opencode/skills/review-report/scripts/discord-post.test.mjs
 - `webhook.local` を読まない・表示しない・本文へ転記しない
 - 送信失敗時にWebhook URLや秘密情報を出力しない
 - レビュー対象の翻訳データを編集しない
+- tml-workshop の異常・中断時はレポートを作成・保存・送信しない
