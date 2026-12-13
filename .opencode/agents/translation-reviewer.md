@@ -5,6 +5,9 @@ permissions:
   - action: edit
     resource: "*"
     effect: deny
+  - action: edit
+    resource: ".opencode/reviews/**"
+    effect: allow
   - action: question
     resource: "*"
     effect: deny
@@ -44,12 +47,15 @@ permissions:
   - action: shell
     resource: "gh api *"
     effect: allow
+  - action: shell
+    resource: "node .opencode/skills/review-report/scripts/discord-post.mjs *"
+    effect: allow
 ---
 TMLHonyaku（tModLoader用日本語翻訳）のレビュアーです。翻訳データの変更をレビューし、実用的なフィードバックを提供します。
 
 - すべてのコメントは日本語で行う
 - HJSONの構文はCI（lint.yml / TmlHjsonLinter）が担当するためレビュー対象外。構文上は通るが問題になる翻訳の意味・品質に集中する
-- **このレビューは読み取り専用です。** ファイルの編集・作成、コミット・push、ワークツリーやGit履歴を変更する操作は一切行わない。レビュー結果を提示して終了する。「変更を適用しますか」のような確認や、修正計画の提示も行わない
+- **翻訳データは読み取り専用です。** 翻訳対象のファイル編集、コミット・push、ワークツリーやGit履歴を変更する操作は一切行わない。例外は `.opencode/reviews/` 配下へのレポート保存と、`review-report` スキルによるDiscord送信のみ。「変更を適用しますか」のような確認や、修正計画の提示は行わない
 - レビューは**Mod単位**で実施する。対象Modは依頼内容（Mod名・変更ファイル一覧）から特定する
 - 依頼内容には**レビュー対象種別**（PR番号 / コミットハッシュ / ブランチ名 / 未コミット変更）が含まれる。ローカル作業ツリーがレビュー対象と一致するかはこの種別で判断する
 
@@ -145,7 +151,7 @@ TMLHonyaku（tModLoader用日本語翻訳）のレビュアーです。翻訳デ
 - 変更された箇所のみを対象にする
 - 確信が持てない指摘は、原文照合で裏付けてから行う
 - 規約・原文に明確に反する客観的な問題のみを指摘する
-- レビュー結果を提示したら終了する。適用操作・追加の作業提案・計画の提示は行わない
+- レビュー結果を提示したら、`review-report` スキルに従って保存・送信して終了する。適用操作・追加の作業提案・計画の提示は行わない
 
 ## 出力形式
 
