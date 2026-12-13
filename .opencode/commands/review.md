@@ -5,7 +5,7 @@ subagent: false
 ---
 翻訳データの変更をレビューします。
 
-> **レビュー専用**: 翻訳データの編集・作成、コミット、`gh pr review` の投稿、変更の適用確認は行わない。例外として、`.opencode/reviews/` へのレポート保存とDiscord送信（`review-report` スキル）のみ行う。
+> **レビュー専用**: 翻訳データの編集・作成、コミット、`gh pr review` の投稿、変更の適用確認は行わない。例外として、`.opencode/reviews/` へのレポート保存とDiscord送信（`review-report` スキル）のみ行う。これらは統括エージェントのみが行い、レビュー担当サブエージェントには行わせない。
 
 Input: $ARGUMENTS
 
@@ -24,24 +24,45 @@ Input: $ARGUMENTS
 
 **サブエージェントを起動する前に `nix run .#tml-workshop -- --help` が終了コード0で成功することを確認する（stderr の警告は無視する）。失敗した場合はサブエージェントを起動せず、保存・送信も行わず、エラーと修正依頼を提示して終了する。**
 
-**メインエージェント（自身）はファイルの全文読み・`nix run .#tml-workshop` の実行をしない（例外: 上記の起動前チェック）。** 以下でModをグループ化し、レビューはサブエージェントに委譲する。
+**統括（自身）は hjson の全文読みをしない。** 入力データの取得（差分・CSV・原文）は自身が行い、**必ず `.opencode/reviews/tmp/` 配下のファイルへ保存する**。保存した差分・原文の内容は読まない（CSVチェックを除く）。レビューはサブエージェントに委譲する。
 
 1. 変更ファイル一覧を上表のコマンドで取得する
 2. ファイルを**Modディレクトリ単位**（リポジトリ直下のディレクトリ）でグループ化する
-   - `TranslatedMods.csv` は手順5で扱う
-   - `Terraria/` は手順6で扱う
-3. 各Modについて、**translation-reviewer サブエージェント**にレビューを依頼する
-   - 依頼内容: Mod名（ディレクトリ名）、変更ファイル一覧、**レビュー対象種別（PR番号 / コミットハッシュ / ブランチ名 / 未コミット変更）**、レビュー指示（「レビュー手順・チェック項目・出力形式はエージェントのワークフローに従う。このModの変更分をレビューして指摘を返せ」）
+   - `TranslatedMods.csv` は手順6で扱う
+   - `Terraria/` は手順7で扱う
+3. 各Modの入力データを `.opencode/reviews/tmp/<target>/<Mod>/` に準備する
+   - `<target>` は `pr-<番号>` / `commit-<short-hash>` / `branch-<ブランチ名>` / `uncommitted-<YYYYMMDD-HHMM>`
+   - ディレクトリ作成: `mkdir -p .opencode/reviews/tmp/<target>/<Mod>`
+   - **PR の場合**
+     - base リポジトリを `gh repo view --json nameWithOwner --jq .nameWithOwner`、head OID を `gh pr view <num> --json headRefOid --jq .headRefOid` で取得する
+     - 差分: `gh api repos/<base>/pulls/<num>/files --paginate --jq '.[] | select(.filename | startswith("<Mod>/")) | "#### " + .filename + " (" + .status + ")\n" + (.patch // "(no patch)")'` の出力を `patch.md` に保存する
+     - PR適用後CSV: `gh api repos/<base>/contents/TranslatedMods.csv?ref=<headRefOid> -H "Accept: application/vnd.github.raw"` の出力を `.opencode/reviews/tmp/<target>/TranslatedMods.csv` に保存する（fork PRでも動くよう、ローカルの `git show <headRefOid>:...` は使わない）
+   - **コミットの場合**
+     - 差分: `git show <hash> -- <paths>` を `patch.diff` に保存する
+     - コミット適用後CSV: `git show <hash>:TranslatedMods.csv` を `.opencode/reviews/tmp/<target>/TranslatedMods.csv` に保存する
+   - **ブランチの場合**
+     - 差分: `git diff <branch>...HEAD -- <paths>` を `patch.diff` に保存する
+     - 対象時点CSV: `git show HEAD:TranslatedMods.csv` を `.opencode/reviews/tmp/<target>/TranslatedMods.csv` に保存する
+   - **未コミットの場合**
+     - 差分: `git diff HEAD -- <paths>` を `patch.diff` に保存する（未追跡ファイルはパスを渡し、worker に直接読ませる）
+     - CSV: ローカルの `TranslatedMods.csv` をそのまま使う
+   - **原文**: 対象時点のCSVから `steam_id` と `version` を Read / Grep で取得し、`nix run .#tml-workshop -- localize <steam_id> --version <version> -f json` の出力を `original.json` に保存する
+     - `Terraria/` は原文照合しないため `original.json` を準備しない
+     - CSV に該当Modが無い場合は、原文を準備せず「CSV未記載」を指摘事項として記録する（最新版の取得で代替しない）
+4. 各Modについて、**translation-review-worker サブエージェント**にレビューを依頼する
+   - 依頼内容: Mod名（ディレクトリ名）、変更ファイル一覧、**レビュー対象種別（PR番号 / コミットハッシュ / ブランチ名 / 未コミット変更）**、`patch` / `original` のパス、version、原文照合の有無、レビュー指示（「レビュー手順・チェック項目・出力形式はエージェントのワークフローに従う。このModの変更分をレビューして指摘を返せ」）
+   - worker には保存・送信・shell実行をさせない
    - 新規Mod・既存Modの区別なく依頼する
-4. サブエージェントの結果を**Modごとに集約して提示**する
+5. サブエージェントの結果を**Modごとに集約して提示**する
    - 追加の作業提案・修正計画を出さない
-   - 結果に `TML-WORKSHOP-ERROR` または tml-workshop の不具合記述があれば、集約・保存・送信せず中断し、実行コマンドとエラーを提示して修正を求める
+   - 結果に `REVIEW-INPUT-ERROR` または tml-workshop の不具合記述があれば、集約・保存・送信せず中断し、実行コマンドとエラーを提示して修正を求める
    - それ以外のエラー報告は再試行・推測補完せず、そのまま集約して提示する
-5. `TranslatedMods.csv` が変更された場合: **自身が Read / Grep でCSVチェック**する（列の妥当性・`display_name`昇順・`internal_name`=ディレクトリ名一致・新規/更新Modの行更新有無）。**PRレビューでは `gh api` でPRのCSV patchを取得し、PR適用後の状態で確認する**
-6. `Terraria/` が変更された場合: サブエージェントにレビューを依頼する（バニラ翻訳のため **原文照合はスキップ**）
-7. **保存と送信**: 集約結果が確定したら `review-report` スキルをロードし、手順に従って `.opencode/reviews/` へ保存しDiscordへ送信する
+6. `TranslatedMods.csv` が変更された場合: **自身が Read / Grep でCSVチェック**する（列の妥当性・`display_name`昇順・`internal_name`=ディレクトリ名一致・新規/更新Modの行更新有無）。**PRレビューでは手順3で保存したPR適用後CSVを使う**
+7. `Terraria/` が変更された場合: `translation-review-worker` にレビューを依頼する（バニラ翻訳のため **`original` を渡さず、原文照合をスキップする旨を明記**する）
+8. **保存と送信**: 集約結果が確定したら `review-report` スキルをロードし、手順に従って `.opencode/reviews/` へ保存しDiscordへ送信する
    - 送信対象はPRのみ。コミット・ブランチ・未コミットは保存のみ
+   - ユーザーから送信しない指示がある場合は保存のみ行う
    - webhook未設定（終了コード3）の場合は送信せず、`review-report` スキルの案内に従って設定方法を提示して終了する。設定完了を伝えられたら再送する
    - 保存に成功していれば、送信に失敗してもレビュー結果は失わない。エラー内容を明記して終了する
 
-レビュー手順・チェック項目・出力形式は translation-reviewer エージェントのワークフローに従う。
+レビュー手順・チェック項目・出力形式は translation-review-worker エージェントのワークフローに従う。

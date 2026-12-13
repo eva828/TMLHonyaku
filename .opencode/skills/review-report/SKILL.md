@@ -1,11 +1,11 @@
 ---
 name: Review Report
-description: TMLHonyakuの翻訳レビュー結果をMarkdownで保存し、Discordへ送信する。レビュー完了時に使う。
+description: TMLHonyakuの翻訳レビュー結果をMarkdownで保存し、Discordへ送信する。統括エージェントがレビューを集約した後に使う（レビュー担当サブエージェントは使用しない）。
 ---
 
 # Review Report
 
-レビュー結果を成果物として保存し、Discordのレビュー通知チャンネルへ送信する。
+レビュー結果を成果物として保存し、Discordのレビュー通知チャンネルへ送信する。このスキルは統括エージェントのみが使う。レビュー担当サブエージェントは読み取り専用で、保存・送信・スキルロードを行わない。
 
 ## 保存
 
@@ -65,12 +65,15 @@ node .opencode/skills/review-report/scripts/discord-post.mjs --file .opencode/re
 
 ## セットアップ
 
-`webhook.local` にDiscord Webhook URLを1行で置く。gitignore対象。
+`~/.config/tmlhonyaku/webhook.local` にDiscord Webhook URLを1行で置く。リポジトリ外に置くことで、レビュー担当サブエージェントから読めないようにする。
 
 ```sh
-echo '<webhook-url>' > .opencode/skills/review-report/webhook.local
-chmod 600 .opencode/skills/review-report/webhook.local
+mkdir -p ~/.config/tmlhonyaku
+echo '<webhook-url>' > ~/.config/tmlhonyaku/webhook.local
+chmod 600 ~/.config/tmlhonyaku/webhook.local
 ```
+
+`TMLHONYAKU_WEBHOOK_FILE` 環境変数でパスを変更できる。
 
 URLは会話・レポート・ログに出さない。
 
@@ -81,10 +84,11 @@ URLは会話・レポート・ログに出さない。
 ```text
 Discordへの送信設定がありません。
 
-`.opencode/skills/review-report/webhook.local` にWebhook URLを1行で保存してください。
+`~/.config/tmlhonyaku/webhook.local` にWebhook URLを1行で保存してください。
 
-  echo '<Webhook URL>' > .opencode/skills/review-report/webhook.local
-  chmod 600 .opencode/skills/review-report/webhook.local
+  mkdir -p ~/.config/tmlhonyaku
+  echo '<Webhook URL>' > ~/.config/tmlhonyaku/webhook.local
+  chmod 600 ~/.config/tmlhonyaku/webhook.local
 
 URLはチャットに貼らず、ファイルへ直接保存してください（セッションに残るため）。
 

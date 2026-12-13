@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -9,7 +10,9 @@ const SKILL_DIR = path.resolve(HERE, "..");
 const REPO_ROOT = path.resolve(SKILL_DIR, "../../..");
 const REVIEWS_DIR = path.join(REPO_ROOT, ".opencode", "reviews");
 const SEND_LOG = path.join(REVIEWS_DIR, "send-log.json");
-const WEBHOOK_FILE = path.join(SKILL_DIR, "webhook.local");
+const WEBHOOK_FILE =
+  process.env.TMLHONYAKU_WEBHOOK_FILE ??
+  path.join(os.homedir(), ".config", "tmlhonyaku", "webhook.local");
 const MAX_CONTENT = 2000;
 
 function usage() {
