@@ -42,6 +42,9 @@ permissions:
     resource: "nix run .#tml-workshop *"
     effect: allow
   - action: shell
+    resource: "echo *"
+    effect: allow
+  - action: shell
     resource: "gh repo view *"
     effect: allow
   - action: shell
