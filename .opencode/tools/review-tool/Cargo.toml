@@ -1,0 +1,17 @@
+[package]
+name = "review-tool"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "TMLHonyaku PR review input preparation tool"
+
+[dependencies]
+anyhow = "1"
+clap = { version = "4", features = ["derive"] }
+csv = "1"
+hjson-edit = { git = "https://github.com/eva828/hjson-edit", rev = "d50bc67b6163442ad130e2206a4ad3dbcaeb8046", default-features = false }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[dev-dependencies]
+tempfile = "3"

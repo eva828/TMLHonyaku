@@ -43,19 +43,24 @@ TMLHonyaku（tModLoader用日本語翻訳）のレビュアーです。統括エ
 依頼には次が含まれる。パスはリポジトリルートからの相対パス。
 
 - 対象Mod名・変更ファイル一覧・レビュー対象種別
-- `patch`: 変更差分（PR・コミット・ブランチ・未コミット）。削除・追加・変更を含む
-- `original`（任意）: `nix run .#tml-workshop -- localize` のJSON。`Mods.XXX` 付きのフルパスキー
-- `original` が渡されない場合は原文照合をスキップする（Terrariaのバニラ翻訳など）
+- **PR の場合**
+  - `base` / `head`: PR base/head 時点の TMLHonyaku スナップショットのルート
+  - `changes`: 変更エントリ一覧 JSON。`files[].entries[]` に `key`, `status` (`modified` / `added` / `removed`), `base_value`, `head_value`, `base_line`, `head_line`, `base_original`, `head_original` を持つ
+  - `original_base` / `original_head`（任意）: 対象Modの英語原文 JSON。`Mods.XXX` 付きのフルパスキー
+- **コミット・ブランチ・未コミットの場合**
+  - `patch`: 変更差分。削除・追加・変更を含む
+  - `original`（任意）: `nix run .#tml-workshop -- localize` のJSON。`Mods.XXX` 付きのフルパスキー
+- `original` / `original_base` / `original_head` が渡されない場合は原文照合をスキップする（Terrariaのバニラ翻訳など）
 
-`patch` と `original` を読み、必要に応じてリポジトリ内の他Mod hjson・`Terraria/ja-JP.hjson` を Read / Grep で参照する。`TranslatedMods.csv` は統括が確認するため、レビュー対象外。
+`changes` または `patch`、`base` / `head`、原文を読み、必要に応じて他Mod hjson・`Terraria/ja-JP.hjson` を Read / Grep で参照する。PRでは必ず `head/<path>` 配下（例: `head/Terraria/ja-JP.hjson`）を参照し、リポジトリルートの作業ツリーは参照しない。`TranslatedMods.csv` は統括が確認するため、レビュー対象外。
 
-入力ファイルが読めない、JSONが壊れているなど、レビューを続けられない場合はフォールバックせず `REVIEW-INPUT-ERROR:` で始まる報告を返して終了する（翻訳への指摘は含めない）。
+入力ファイルが読めない、JSONが壊れている、`changes` に必要な項目がないなど、レビューを続けられない場合はフォールバックせず `REVIEW-INPUT-ERROR:` で始まる報告を返して終了する（翻訳への指摘は含めない）。
 
 ## レビューの流れ
 
-1. **変更を特定** — `patch` から変更されたキー・値・ファイルを特定する。未追跡ファイルが渡された場合はそのファイルを読む
-2. **原文を照合** — `original` がある場合、キーを対応付けて原文と照合する。`original` は `Mods.XXX` 付きのフルパス、リポジトリ側はプレフィックス省略の入れ子構造なので対応付ける
-3. **クロスMod用語チェック** — 対象の訳語を Grep でリポジトリ内の他Mod hjson から検索し、訳語が揃っているか確認する（他Modを丸ごと読まない）。大型Modとその拡張Mod（例: CalamityMod と CalamityOverhaul）の対応関係も確認する
+1. **変更を特定** — `changes` があれば `files[].entries[]` の変更エントリ（`modified` / `added` / `removed`）を対象にする。キー順の変更は含まれない。`patch` の場合は差分から変更されたキー・値・ファイルを特定する。未追跡ファイルが渡された場合はそのファイルを読む
+2. **原文を照合** — `original_base` / `original_head` がある場合、キーを対応付けて原文と照合する。`modified` / `added` は `head_original`（または `original_head`）と `head_value`、`removed` は `base_original`（または `original_base`）と `base_value` を確認する。`original` だけがある場合は従来どおり照合する。原文は `Mods.XXX` 付きのフルパス、リポジトリ側はプレフィックス省略の入れ子構造なので対応付ける
+3. **クロスMod用語チェック** — PRでは `head` 配下の他Mod hjson と `head/Terraria/ja-JP.hjson` を Grep して訳語が揃っているか確認する（他Modを丸ごと読まない）。リポジトリルートの作業ツリーは別ブランチの可能性があるため参照しない。大型Modとその拡張Mod（例: CalamityMod と CalamityOverhaul）の対応関係も確認する
 4. **チェック** — 下記の重点チェック項目に沿って確認する
 5. **報告** — 出力形式に従う
 
@@ -91,9 +96,9 @@ TMLHonyaku（tModLoader用日本語翻訳）のレビュアーです。統括エ
 
 ### 用語の統一とバニラ整合
 
-- 同じアイテム・固有名詞を Mod 内・他 Mod 間で同じ訳語に統一する（他Modとの比較は Grep で行う）
+- 同じアイテム・固有名詞を Mod 内・他 Mod 間で同じ訳語に統一する（PRでは `head` 配下を Grep で比較する）
 - 大型 Mod とその拡張 Mod 間でも用語を揃える
-- 用語や文体は `Terraria/ja-JP.hjson` の公式訳に合わせる（原文は Grep で該当箇所だけ確認する）
+- 用語や文体は `head/Terraria/ja-JP.hjson`（PR以外は `Terraria/ja-JP.hjson`）の公式訳に合わせる（原文は Grep で該当箇所だけ確認する）
 - 不要な中黒 `・` や表記ブレがないか
 
 ### ゲームテキストとしての自然さ
@@ -120,7 +125,7 @@ TMLHonyaku（tModLoader用日本語翻訳）のレビュアーです。統括エ
 ## 出力形式
 
 1. 問題を指摘する際は**「原文」「現在の翻訳」「修正案」の3つを並べて**示す
-   - **原文**: `original` に記載された該当キーの英語原文
+   - **原文**: `original_head` / `original_base`（従来形式では `original`）に記載された該当キーの英語原文
    - **現在の翻訳**: レビュー対象ファイルに記載されている翻訳文
    - **修正案**: 推奨する翻訳文
 2. 問題の理由を明確に伝える
