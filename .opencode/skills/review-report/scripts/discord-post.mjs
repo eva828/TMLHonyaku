@@ -75,16 +75,18 @@ class WebhookNotConfiguredError extends Error {
   }
 }
 
-function validateWebhook(value) {
+export function validateWebhook(value) {
   let url;
   try {
     url = new URL(value);
   } catch {
     throw new Error("webhook is not a valid URL");
   }
+  const isDiscordHost =
+    url.hostname === "discord.com" || url.hostname.endsWith(".discord.com");
   if (
     url.protocol !== "https:" ||
-    url.hostname !== "discord.com" ||
+    !isDiscordHost ||
     !url.pathname.startsWith("/api/webhooks/")
   ) {
     throw new Error("webhook must be a Discord webhook URL (https://discord.com/api/webhooks/...)");
@@ -140,7 +142,7 @@ export function buildContent(meta, pr) {
   const author = pr.author?.login ?? "unknown";
   const lines = [
     `**PR #${pr.number}: ${pr.title}**`,
-    pr.url,
+    `<${pr.url}>`,
     `投稿者: ${author}`,
     `作成日時: ${formatJst(pr.createdAt)}`,
     `差分: +${pr.additions.toLocaleString("en-US")} / -${pr.deletions.toLocaleString("en-US")} / 変更ファイル ${pr.changedFiles}`,

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildContent, formatJst, parseReport } from "./discord-post.mjs";
+import { buildContent, formatJst, parseReport, validateWebhook } from "./discord-post.mjs";
 
 const META = {
   target: "pr-238",
@@ -71,7 +71,7 @@ test("buildContent renders header and summary", () => {
   });
   const lines = content.split("\n");
   assert.equal(lines[0], "**PR #238: 翻訳を修正・更新1（d5991様より）**");
-  assert.equal(lines[1], "https://github.com/ExternalLocalizer/TMLHonyaku/pull/238");
+  assert.equal(lines[1], "<https://github.com/ExternalLocalizer/TMLHonyaku/pull/238>");
   assert.equal(lines[2], "投稿者: eva828");
   assert.equal(lines[3], "作成日時: 2026-10-14 19:09 JST");
   assert.equal(lines[4], "差分: +8,069 / -8,064 / 変更ファイル 11");
@@ -85,4 +85,40 @@ test("formatJst uses Asia/Tokyo", () => {
 
 test("formatJst rejects invalid dates", () => {
   assert.throws(() => formatJst("not-a-date"), /invalid PR createdAt/);
+});
+
+test("validateWebhook accepts discord.com and its subdomains", () => {
+  for (const host of ["discord.com", "ptb.discord.com", "canary.discord.com"]) {
+    const url = validateWebhook(`https://${host}/api/webhooks/123/token`);
+    assert.equal(url.hostname, host);
+  }
+});
+
+test("validateWebhook rejects non-Discord hosts", () => {
+  assert.throws(
+    () => validateWebhook("https://discord.com.evil.example/api/webhooks/123/token"),
+    /must be a Discord webhook URL/,
+  );
+  assert.throws(
+    () => validateWebhook("https://evil-discord.com/api/webhooks/123/token"),
+    /must be a Discord webhook URL/,
+  );
+});
+
+test("validateWebhook rejects non-https URLs", () => {
+  assert.throws(
+    () => validateWebhook("http://discord.com/api/webhooks/123/token"),
+    /must be a Discord webhook URL/,
+  );
+});
+
+test("validateWebhook rejects non-webhook paths", () => {
+  assert.throws(
+    () => validateWebhook("https://discord.com/api/v10/webhooks/123/token"),
+    /must be a Discord webhook URL/,
+  );
+});
+
+test("validateWebhook rejects invalid URLs", () => {
+  assert.throws(() => validateWebhook("not a url"), /not a valid URL/);
 });
