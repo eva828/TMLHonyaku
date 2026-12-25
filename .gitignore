@@ -1,4 +1,5 @@
 /.history
 /.vscode
+/.direnv/
 /.opencode/reviews/
 /.opencode/skills/review-report/webhook.local
